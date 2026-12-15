@@ -27,7 +27,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 
 [dev-dependencies]
 tokio = { version = "1.48", features = ["full", "test-util"] }
-tokio-tungstenite = "0.29"
+tokio-tungstenite = "0.30"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 
 [profile.dev]
