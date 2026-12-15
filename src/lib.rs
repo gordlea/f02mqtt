@@ -6,6 +6,7 @@ pub mod config;
 pub mod constants;
 pub mod discovery;
 pub mod flipper;
+pub mod memstats;
 pub mod mqtt_action;
 pub mod tls;
 pub mod transmitter;

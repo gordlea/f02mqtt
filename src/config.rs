@@ -46,6 +46,9 @@ impl ConfigDefaults {
     pub fn rescan_interval_minutes_default() -> u64 {
         0
     }
+    pub fn memory_log_minutes_default() -> u64 {
+        0
+    }
     pub fn web_port_default() -> u16 {
         8099
     }
@@ -88,6 +91,9 @@ pub struct F02MqttConfigEnv {
     /// `F02MQTT_RESCAN_INTERVAL_MINUTES`: rescan the SD card periodically. 0 disables.
     #[serde(default = "ConfigDefaults::rescan_interval_minutes_default")]
     pub rescan_interval_minutes: u64,
+    /// `F02MQTT_MEMORY_LOG_MINUTES`: log this process's memory use this often. 0 disables.
+    #[serde(default = "ConfigDefaults::memory_log_minutes_default")]
+    pub memory_log_minutes: u64,
     /// `F02MQTT_WEB_PORT`: port of the web remote (the add-on's ingress panel). 0 disables it.
     #[serde(default = "ConfigDefaults::web_port_default")]
     pub web_port: u16,
@@ -139,6 +145,8 @@ pub struct F02MqttConfig {
     /// `None` keeps the Sub-GHz app open.
     pub app_idle_close: Option<Duration>,
     pub rescan_interval: Option<Duration>,
+    /// `None` disables memory logging.
+    pub memory_log_interval: Option<Duration>,
     /// `None` disables the web remote.
     pub web_port: Option<u16>,
     /// `None` allows every client.
@@ -258,6 +266,8 @@ pub fn load_cfg_from_env() -> F02MqttConfig {
             .then(|| Duration::from_secs(cfg.app_idle_close_seconds)),
         rescan_interval: (cfg.rescan_interval_minutes > 0)
             .then(|| Duration::from_secs(cfg.rescan_interval_minutes * 60)),
+        memory_log_interval: (cfg.memory_log_minutes > 0)
+            .then(|| Duration::from_secs(cfg.memory_log_minutes * 60)),
         web_port: (cfg.web_port > 0).then_some(cfg.web_port),
         web_allow,
         mqtt_host: mqtt_endpoint.host,

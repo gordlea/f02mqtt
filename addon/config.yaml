@@ -42,6 +42,7 @@ schema:
   retrigger_ms: "int(200,60000)?"
   app_idle_close_seconds: "int(0,86400)?"
   rescan_interval_minutes: "int(0,10080)?"
+  memory_log_minutes: "int(0,1440)?"
   subghz_app_name: "str?"
   override_mqtt_url: "str?"
   mqtt_tls_ca_file: "str?"

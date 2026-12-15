@@ -35,6 +35,11 @@ configuration:
   rescan_interval_minutes:
     name: Rescan interval (min)
     description: Rescan the SD card this often (default 0, only at start and with the Rescan button).
+  memory_log_minutes:
+    name: Log memory use every (min)
+    description: >-
+      Log the add-on's memory use (current, peak and change since start) this often, to help
+      spot leaks (default 0, off).
   subghz_app_name:
     name: Sub-GHz app name
     description: Name the Flipper's loader knows the Sub-GHz app by (default "Sub-GHz").

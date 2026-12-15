@@ -18,6 +18,7 @@ use f02mqtt::{
     constants::OFFLINE,
     discovery::FileFilter,
     flipper::supervisor::{FlipperStatus, Supervisor},
+    memstats,
     mqtt_action::{MQTTAction, MQTTInbound},
     tls,
     transmitter::{LiveSubGhz, Transmitter, TxConfig, TxRequest, TxState},
@@ -161,6 +162,10 @@ async fn main() {
                 error!("web remote failed: {e:#}");
             }
         });
+    }
+
+    if let Some(every) = cfg.memory_log_interval {
+        tokio::spawn(memstats::log_every(every));
     }
 
     // Publishes go through one task so the producers never block on the client.

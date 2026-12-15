@@ -14,7 +14,7 @@ else
 fi
 
 for option in subghz_path subghz_app_name tap_duration_ms max_hold_seconds retrigger_ms \
-              app_idle_close_seconds rescan_interval_minutes; do
+              app_idle_close_seconds rescan_interval_minutes memory_log_minutes; do
     if bashio::config.has_value "${option}"; then
         export "F02MQTT_${option^^}=$(bashio::config "${option}")"
     fi

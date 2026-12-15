@@ -48,6 +48,7 @@ Environment variables (the add-on sets these from its options):
 | `F02MQTT_RETRIGGER_MS` | `2000` | Restart interval for held protocol files. |
 | `F02MQTT_APP_IDLE_CLOSE_SECONDS` | `60` | Close the Sub-GHz app after this long idle; `0` keeps it open. |
 | `F02MQTT_RESCAN_INTERVAL_MINUTES` | `0` | Periodic rescan; `0` only scans at connect and on request. |
+| `F02MQTT_MEMORY_LOG_MINUTES` | `0` | Log the bridge's own memory use (resident, peak, change since start) this often; `0` disables. |
 | `F02MQTT_SUBGHZ_APP_NAME` | `Sub-GHz` | The app's loader name, for custom firmware that renames it. |
 | `F02MQTT_WEB_PORT` | `8099` | Port of the web remote; `0` disables it. |
 | `F02MQTT_WEB_ALLOW` | `127.0.0.1,::1` | Comma separated client IPs allowed to use the web remote, or `*` for everyone. Only localhost by default; the add-on sets it to the ingress proxy. |
