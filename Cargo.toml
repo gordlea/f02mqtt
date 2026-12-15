@@ -1,7 +1,7 @@
 [package]
 name = "f02mqtt"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 description = "Bridge a USB-connected Flipper Zero to MQTT (Home Assistant discovery) to send Sub-GHz signals, including hold-to-transmit"
 
