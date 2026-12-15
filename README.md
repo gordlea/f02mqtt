@@ -50,7 +50,7 @@ Environment variables (the add-on sets these from its options):
 | `F02MQTT_RESCAN_INTERVAL_MINUTES` | `0` | Periodic rescan; `0` only scans at connect and on request. |
 | `F02MQTT_SUBGHZ_APP_NAME` | `Sub-GHz` | The app's loader name, for custom firmware that renames it. |
 | `F02MQTT_WEB_PORT` | `8099` | Port of the web remote; `0` disables it. |
-| `F02MQTT_WEB_ALLOW` | | Comma separated client IPs allowed to use the web remote. Unset allows everyone, so do not expose the port beyond a trusted network. |
+| `F02MQTT_WEB_ALLOW` | `127.0.0.1,::1` | Comma separated client IPs allowed to use the web remote, or `*` for everyone. Only localhost by default; the add-on sets it to the ingress proxy. |
 | `F02MQTT_MQTT_URL` | `mqtt://localhost:1883` | `mqtt://` or `mqtts://`. |
 | `F02MQTT_MQTT_TLS_CA_FILE` | | Extra CA certificate (PEM) for a broker with a private CA. |
 | `F02MQTT_MQTT_USERNAME`, `F02MQTT_MQTT_PASSWORD` | | Omit for anonymous. |
@@ -66,9 +66,12 @@ docker run -d --name f02mqtt \
   --device /dev/serial/by-id/usb-Flipper_Devices_Inc._Flipper_XXX_flip_XXX-if00:/dev/flipper \
   -e F02MQTT_MQTT_URL=mqtt://broker:1883 \
   -e F02MQTT_MQTT_USERNAME=user -e F02MQTT_MQTT_PASSWORD=secret \
+  -e F02MQTT_WEB_ALLOW=192.168.1.20,192.168.1.21 \
   -p 8099:8099 \
   ghcr.io/gordlea/f02mqtt
 ```
+
+The web remote only accepts localhost by default, which inside a container means nobody, so set `F02MQTT_WEB_ALLOW` to the machines that should use it (or `*` on a trusted network).
 
 Or from source: `F02MQTT_MQTT_URL=mqtt://broker:1883 cargo run --release`.
 

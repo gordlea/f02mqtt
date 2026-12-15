@@ -49,6 +49,9 @@ impl ConfigDefaults {
     pub fn web_port_default() -> u16 {
         8099
     }
+    pub fn web_allow_default() -> String {
+        "127.0.0.1,::1".to_string()
+    }
 }
 
 #[config]
@@ -88,10 +91,10 @@ pub struct F02MqttConfigEnv {
     /// `F02MQTT_WEB_PORT`: port of the web remote (the add-on's ingress panel). 0 disables it.
     #[serde(default = "ConfigDefaults::web_port_default")]
     pub web_port: u16,
-    /// `F02MQTT_WEB_ALLOW`: comma separated client IPs allowed to use the web remote.
-    /// Unset allows everyone.
-    #[serde(default = "ConfigDefaults::none_default")]
-    pub web_allow: Option<String>,
+    /// `F02MQTT_WEB_ALLOW`: comma separated client IPs allowed to use the web remote,
+    /// or `*` for everyone. Defaults to localhost only.
+    #[serde(default = "ConfigDefaults::web_allow_default")]
+    pub web_allow: String,
 
     /// `F02MQTT_MQTT_URL`
     #[serde(default = "ConfigDefaults::mqtt_url_default")]
@@ -138,6 +141,7 @@ pub struct F02MqttConfig {
     pub rescan_interval: Option<Duration>,
     /// `None` disables the web remote.
     pub web_port: Option<u16>,
+    /// `None` allows every client.
     pub web_allow: Option<Vec<IpAddr>>,
     pub mqtt_host: String,
     pub mqtt_port: u16,
@@ -192,10 +196,9 @@ pub fn load_cfg_from_env() -> F02MqttConfig {
         }
     };
 
-    let web_allow = match cfg.web_allow.as_deref().map(parse_ip_list) {
-        Some(Ok(ips)) if !ips.is_empty() => Some(ips),
-        Some(Ok(_)) | None => None,
-        Some(Err(e)) => {
+    let web_allow = match parse_web_allow(&cfg.web_allow) {
+        Ok(allow) => allow,
+        Err(e) => {
             error!("Invalid F02MQTT_WEB_ALLOW: {e}");
             cfg_load_error = true;
             None
@@ -276,6 +279,19 @@ fn parse_ip_list(value: &str) -> Result<Vec<IpAddr>, String> {
         .iter()
         .map(|s| s.parse::<IpAddr>().map_err(|e| format!("{s}: {e}")))
         .collect()
+}
+
+/// `*` allows everyone (`None`). Anything else must be a non-empty list of IPs,
+/// so an empty value can't silently open or close the remote.
+fn parse_web_allow(value: &str) -> Result<Option<Vec<IpAddr>>, String> {
+    if value.trim() == "*" {
+        return Ok(None);
+    }
+    let ips = parse_ip_list(value)?;
+    if ips.is_empty() {
+        return Err("empty; list client IPs, or use * to allow everyone".to_string());
+    }
+    Ok(Some(ips))
 }
 
 /// The broker connection details derived from `F02MQTT_MQTT_URL`.
@@ -413,5 +429,22 @@ mod tests {
         let ips = parse_ip_list("172.30.32.2, ::1").unwrap();
         assert_eq!(ips.len(), 2);
         assert!(parse_ip_list("not-an-ip").is_err());
+    }
+
+    #[test]
+    fn web_allow_defaults_to_localhost() {
+        let allow = parse_web_allow(&ConfigDefaults::web_allow_default()).unwrap();
+        assert_eq!(
+            allow,
+            Some(vec!["127.0.0.1".parse().unwrap(), "::1".parse().unwrap()])
+        );
+    }
+
+    #[test]
+    fn web_allow_star_allows_everyone_and_empty_is_rejected() {
+        assert_eq!(parse_web_allow(" * ").unwrap(), None);
+        assert!(parse_web_allow("").is_err());
+        assert!(parse_web_allow(" , ").is_err());
+        assert!(parse_web_allow("10.0.0.1, *").is_err());
     }
 }
