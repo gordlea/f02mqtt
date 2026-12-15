@@ -28,7 +28,9 @@ use f02mqtt::{
 /// How long a hold from the web remote lasts without a heartbeat.
 const WEB_LEASE: Duration = Duration::from_secs(1);
 
-#[tokio::main]
+// One thread is plenty for a few messages a second, and a work-stealing runtime would start a
+// worker per core. Nothing may block it: use `spawn_blocking` for anything slow.
+#[tokio::main(flavor = "current_thread")]
 async fn main() {
     let mut builder = Builder::from_env(Env::default().default_filter_or("f02mqtt=info"));
     builder.target(env_logger::Target::Stdout);
@@ -55,19 +57,17 @@ async fn main() {
     let (mqtt_tx, mut mqtt_rx) = mpsc::channel::<MQTTAction>(64);
     let (event_tx, event_rx) = mpsc::channel::<MqttEvent>(256);
 
-    let tls = {
-        let ca_file = if cfg.mqtt_use_tls {
-            cfg.mqtt_tls_ca_file.as_deref()
-        } else {
-            None
-        };
-        match tls::build_client_config(ca_file) {
-            Ok(tls) => tls,
+    // Only mqtts:// needs it, and it means loading the whole platform root store.
+    let tls = if cfg.mqtt_use_tls {
+        match tls::build_client_config(cfg.mqtt_tls_ca_file.as_deref()) {
+            Ok(tls) => Some(tls),
             Err(e) => {
                 error!("tls configuration error: {e:#}");
                 process::exit(1);
             }
         }
+    } else {
+        None
     };
 
     let (mqtt_client, mut mqtt_eventloop) = {
@@ -81,8 +81,8 @@ async fn main() {
             cfg.mqtt_host.clone(),
             cfg.mqtt_port,
         );
-        if cfg.mqtt_use_tls {
-            mqtt_options.set_transport(tls::mqtt_transport(&tls));
+        if let Some(tls) = &tls {
+            mqtt_options.set_transport(tls::mqtt_transport(tls));
         }
         // rumqttc preallocates its outgoing-publish table from this limit (default u16::MAX).
         mqtt_options.set_outgoing_inflight_upper_limit(64);

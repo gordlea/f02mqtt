@@ -6,6 +6,7 @@ f02mqtt is a Rust bridge that drives a USB-connected Flipper Zero's Sub-GHz app 
 
 - Stable Rust (`rust-toolchain.toml`), edition 2024.
 - `tokio-serial` is built without default features, so there is no libudev and no system library to install. TLS is rustls with the aws-lc-rs provider (`src/tls.rs`), so there is no OpenSSL either.
+- The tokio runtime is single-threaded (`current_thread`) to keep memory and wakeups down. Never block it: anything slow goes through `tokio::task::spawn_blocking`. tokio and env_logger features are trimmed to what is used, so add a feature in `Cargo.toml` rather than reaching for `full`.
 - `flipper-rpc` is used **only** for its prost bindings (feature `proto`). Its own transport is blocking; ours is `src/flipper/client.rs`.
 - `.envrc` loads `.env` through direnv. `.env` is git-ignored: never commit it or print its contents.
 
