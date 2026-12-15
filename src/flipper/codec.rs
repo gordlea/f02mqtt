@@ -1,7 +1,7 @@
 //! Framing for the Flipper RPC session: every message is a protobuf `PB.Main` preceded by its
 //! length as a varint (protobuf's "length delimited" encoding).
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use bytes::{Buf, BytesMut};
 use flipper_rpc::proto::Main;
 use prost::Message;

@@ -13,21 +13,21 @@ use std::{
     collections::{BTreeMap, HashMap},
     fmt,
     sync::{
-        atomic::{AtomicU32, Ordering},
         Arc, Mutex,
+        atomic::{AtomicU32, Ordering},
     },
     time::Duration,
 };
 
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use bytes::BytesMut;
-use flipper_rpc::proto::{app, main::Content, storage, system, CommandStatus, Main};
+use flipper_rpc::proto::{CommandStatus, Main, app, main::Content, storage, system};
 use log::{debug, trace, warn};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, ReadHalf, WriteHalf},
     sync::{oneshot, watch},
     task::JoinHandle,
-    time::{timeout, Instant},
+    time::{Instant, timeout},
 };
 use tokio_serial::{SerialPort, SerialPortBuilderExt, SerialStream};
 

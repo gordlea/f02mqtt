@@ -21,10 +21,10 @@ use std::{collections::HashSet, sync::Arc, time::Duration};
 use bytes::Bytes;
 use log::{debug, info, warn};
 use rumqttc::v5::mqttbytes::QoS;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::{
     sync::{mpsc, watch},
-    time::{sleep_until, Instant},
+    time::{Instant, sleep_until},
 };
 
 use crate::{
@@ -246,8 +246,9 @@ impl DiscoveryBuilder<'_> {
 
         let mut charging = self.base("charging", "Charging");
         charging["state_topic"] = json!(topics.power(uid));
-        charging["value_template"] =
-            json!("{{ 'ON' if (value_json.charge_state | default('') | lower) == 'charging' else 'OFF' }}");
+        charging["value_template"] = json!(
+            "{{ 'ON' if (value_json.charge_state | default('') | lower) == 'charging' else 'OFF' }}"
+        );
         charging["device_class"] = json!("battery_charging");
         charging["entity_category"] = json!("diagnostic");
 

@@ -25,7 +25,7 @@ use log::{debug, info, warn};
 use serde::Serialize;
 use tokio::{
     sync::{mpsc, watch},
-    time::{sleep, sleep_until, Instant},
+    time::{Instant, sleep, sleep_until},
 };
 
 use crate::{
@@ -280,10 +280,10 @@ impl<S: SubGhz> Transmitter<S> {
             }
             TxRequest::Renew { id } => {
                 let lease = self.cfg.lease;
-                if let Some(a) = self.active.as_mut().filter(|a| a.is_hold_of(&id)) {
-                    if a.lease_until.is_some() {
-                        a.lease_until = Some(Instant::now() + lease);
-                    }
+                if let Some(a) = self.active.as_mut().filter(|a| a.is_hold_of(&id))
+                    && a.lease_until.is_some()
+                {
+                    a.lease_until = Some(Instant::now() + lease);
                 }
             }
             TxRequest::Tap { cmd } => {
@@ -525,10 +525,10 @@ impl<S: SubGhz> Transmitter<S> {
     }
 
     async fn close_app(&mut self) {
-        if self.app_open() {
-            if let Err(e) = self.ops.exit_app().await {
-                debug!("closing the sub-ghz app: {e}");
-            }
+        if self.app_open()
+            && let Err(e) = self.ops.exit_app().await
+        {
+            debug!("closing the sub-ghz app: {e}");
         }
         self.app_session = None;
     }
@@ -565,7 +565,9 @@ fn log_start_hint(e: &RpcError) {
         e,
         RpcError::Status(CommandStatus::ErrorAppCantStart | CommandStatus::ErrorAppSystemLocked)
     ) {
-        warn!("the flipper refused to open the sub-ghz app: unlock it and close any app open on its screen");
+        warn!(
+            "the flipper refused to open the sub-ghz app: unlock it and close any app open on its screen"
+        );
     }
 }
 
@@ -580,8 +582,8 @@ mod tests {
     use std::{
         collections::VecDeque,
         sync::{
-            atomic::{AtomicU64, Ordering},
             Arc, Mutex,
+            atomic::{AtomicU64, Ordering},
         },
     };
 
@@ -1158,10 +1160,11 @@ mod tests {
             cmd: cmd("fan", None),
         })
         .await;
-        assert!(h
-            .mock
-            .ops()
-            .ends_with(&s(&["start", "load /ext/subghz/fan.sub", "press"])));
+        assert!(
+            h.mock
+                .ops()
+                .ends_with(&s(&["start", "load /ext/subghz/fan.sub", "press"]))
+        );
     }
 
     #[tokio::test(start_paused = true)]

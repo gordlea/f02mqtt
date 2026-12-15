@@ -2,7 +2,7 @@ use std::{net::IpAddr, process, time::Duration};
 
 use log::{debug, error, info, warn};
 use serde::Serialize;
-use twelf::{config, Layer};
+use twelf::{Layer, config};
 use url::Url;
 
 struct ConfigDefaults {}
@@ -316,7 +316,7 @@ pub fn parse_mqtt_url(url: &Url) -> Result<MqttEndpoint, String> {
         other => {
             return Err(format!(
                 "unrecognized url scheme '{other}', use 'mqtt://' (plaintext) or 'mqtts://' (tls)"
-            ))
+            ));
         }
     };
 

@@ -6,11 +6,11 @@
 
 use std::{fs, sync::Arc};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use log::{debug, warn};
 use rumqttc::tokio_rustls::rustls::{
-    pki_types::{pem::PemObject, CertificateDer},
     RootCertStore,
+    pki_types::{CertificateDer, pem::PemObject},
 };
 use rumqttc::{TlsConfiguration, Transport};
 
@@ -40,13 +40,17 @@ pub fn build_client_config(ca_file: Option<&str>) -> Result<Arc<ClientConfig>> {
         }
         let (added, ignored) = root_store.add_parsable_certificates(certs);
         if added == 0 {
-            bail!("no usable CA certificates found in F02MQTT_MQTT_TLS_CA_FILE {path} ({ignored} could not be parsed)");
+            bail!(
+                "no usable CA certificates found in F02MQTT_MQTT_TLS_CA_FILE {path} ({ignored} could not be parsed)"
+            );
         }
         debug!("loaded {added} CA certificates from {path} ({ignored} ignored)");
     }
 
     if root_store.is_empty() {
-        bail!("no trusted root certificates available: the platform certificate store is empty and no F02MQTT_MQTT_TLS_CA_FILE was given");
+        bail!(
+            "no trusted root certificates available: the platform certificate store is empty and no F02MQTT_MQTT_TLS_CA_FILE was given"
+        );
     }
 
     let provider = Arc::new(rumqttc::tokio_rustls::rustls::crypto::aws_lc_rs::default_provider());

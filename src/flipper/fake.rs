@@ -8,10 +8,11 @@ use std::sync::{Arc, Mutex};
 
 use bytes::BytesMut;
 use flipper_rpc::proto::{
+    CommandStatus, Main,
     app::AppStateResponse,
     main::Content,
     storage::{self, file::FileType},
-    system, CommandStatus, Main,
+    system,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_serial::SerialStream;

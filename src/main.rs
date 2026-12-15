@@ -3,11 +3,11 @@ use std::{process, sync::Arc, time::Duration};
 use env_logger::{Builder, Env};
 use log::{debug, error, info, trace, warn};
 use rumqttc::v5::{
-    mqttbytes::{v5::LastWill, QoS},
     AsyncClient, Event, Incoming, MqttOptions,
+    mqttbytes::{QoS, v5::LastWill},
 };
 use tokio::{
-    signal::unix::{signal, SignalKind},
+    signal::unix::{SignalKind, signal},
     sync::{mpsc, watch},
     time::sleep,
 };
@@ -175,7 +175,9 @@ async fn main() {
                     payload,
                     props,
                 } => {
-                    trace!("publishing to mqtt: topic={topic:?}, retain={retain:?}, payload={payload:?}");
+                    trace!(
+                        "publishing to mqtt: topic={topic:?}, retain={retain:?}, payload={payload:?}"
+                    );
                     match props {
                         Some(p) => {
                             publisher

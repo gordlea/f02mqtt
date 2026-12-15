@@ -1,7 +1,7 @@
 use bytes::Bytes;
 use rumqttc::v5::mqttbytes::{
-    v5::{PublishProperties, SubscribeProperties, UnsubscribeProperties},
     QoS,
+    v5::{PublishProperties, SubscribeProperties, UnsubscribeProperties},
 };
 
 #[derive(Debug, Clone)]

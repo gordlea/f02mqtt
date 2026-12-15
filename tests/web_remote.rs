@@ -7,7 +7,7 @@ use f02mqtt::{
     discovery::{Command, SignalInfo},
     flipper::supervisor::FlipperStatus,
     transmitter::{ActiveTx, TxMode, TxRequest, TxState},
-    web::{serve_on, WebState},
+    web::{WebState, serve_on},
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
@@ -16,7 +16,7 @@ use tokio::{
     sync::{mpsc, watch},
     time::timeout,
 };
-use tokio_tungstenite::{connect_async, tungstenite::Message, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 
 type Ws = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 

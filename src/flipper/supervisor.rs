@@ -12,7 +12,7 @@ use log::{debug, info, warn};
 use serde::Serialize;
 use tokio::{
     sync::{mpsc, watch},
-    time::{interval, sleep, MissedTickBehavior},
+    time::{MissedTickBehavior, interval, sleep},
 };
 
 use super::client::{FlipperClient, RpcError};
@@ -99,7 +99,9 @@ impl Supervisor {
                 if !waiting_logged {
                     match &self.cfg.serial_port {
                         Some(p) => info!("waiting for the flipper at {p}"),
-                        None => info!("waiting for a flipper to be plugged in (no /dev/serial/by-id/*Flipper* device yet)"),
+                        None => info!(
+                            "waiting for a flipper to be plugged in (no /dev/serial/by-id/*Flipper* device yet)"
+                        ),
                     }
                     waiting_logged = true;
                 }
