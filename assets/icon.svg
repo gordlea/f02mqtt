@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#ff8200"/>
+  <!-- remote -->
+  <rect x="38" y="52" width="36" height="60" rx="9" fill="#ffffff"/>
+  <circle cx="56" cy="70" r="7" fill="#ff8200"/>
+  <rect x="47" y="85" width="18" height="6" rx="3" fill="#ff8200"/>
+  <rect x="47" y="96" width="18" height="6" rx="3" fill="#ff8200"/>
+  <!-- waves -->
+  <g fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round">
+    <path d="M70 38 A 16 16 0 0 1 86 54"/>
+    <path d="M72 20 A 34 34 0 0 1 104 52"/>
+  </g>
+</svg>

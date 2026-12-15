@@ -1,0 +1,8 @@
+target/
+logs/
+.github/
+.devcontainer/
+.vscode/
+*.png
+.env
+.envrc

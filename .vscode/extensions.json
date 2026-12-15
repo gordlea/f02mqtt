@@ -1,0 +1,9 @@
+{
+    "recommendations": [
+        "editorconfig.editorconfig",
+        "fill-labs.dependi",
+        "vadimcn.vscode-lldb",
+        "jinxdash.prettier-rust",
+        "rust-lang.rust-analyzer"
+    ]
+}

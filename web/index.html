@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Flipper remote</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f4f5; --card: #ffffff; --text: #18181b; --muted: #71717a; --border: #e4e4e7;
+    --accent: #ff8200; --accent-text: #ffffff; --ok: #16a34a; --bad: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111113; --card: #1c1c1f; --text: #f4f4f5; --muted: #a1a1aa; --border: #2e2e33; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  .pill { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+  .dot.on { background: var(--ok); }
+  #stop {
+    font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--bad); color: var(--bad); background: transparent;
+  }
+  #stop:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+  #hint { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .cmd {
+    position: relative; min-height: 92px; padding: 14px 12px; border-radius: 14px; text-align: left;
+    background: var(--card); color: var(--text); border: 1px solid var(--border); cursor: pointer;
+    font: inherit; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    touch-action: none; transition: transform .06s, background .12s, border-color .12s;
+  }
+  .cmd:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .cmd:disabled { opacity: .45; cursor: default; }
+  .cmd .name { font-weight: 600; display: block; margin-bottom: 6px; word-break: break-word; }
+  .cmd .meta { font-size: 12px; color: var(--muted); }
+  .cmd.down { transform: scale(.97); }
+  .cmd.live { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .cmd.live .meta { color: var(--accent-text); opacity: .85; }
+  .cmd.live::after {
+    content: ""; position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent-text); animation: pulse .8s infinite alternate;
+  }
+  @keyframes pulse { from { opacity: 1; } to { opacity: .25; } }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Flipper remote</h1>
+  <span class="pill"><span id="dot" class="dot"></span><span id="conn">connecting…</span></span>
+  <button id="stop" type="button" title="Stop transmitting">Stop</button>
+</header>
+<main>
+  <p id="hint">Click to send once. Press and hold to keep transmitting until you let go.</p>
+  <div id="grid"></div>
+</main>
+<script>
+"use strict";
+const HEARTBEAT_MS = 250;
+const grid = document.getElementById("grid");
+let ws = null;
+let state = { connected: false, commands: [], active: null };
+let held = null;        // id of the command this page is holding
+let heartbeat = null;
+let retryMs = 500;
+
+function send(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function connect() {
+  // Relative to the page, so it works behind Home Assistant's ingress path.
+  const url = new URL("ws", location.href);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(url);
+  ws.onopen = () => { retryMs = 500; };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "state") { state = msg; render(); }
+  };
+  ws.onclose = () => {
+    endHold(false);
+    state.connected = false;
+    renderStatus("reconnecting…", false);
+    setTimeout(connect, retryMs);
+    retryMs = Math.min(retryMs * 2, 5000);
+  };
+}
+
+function startHold(id) {
+  if (held) endHold(true);
+  held = id;
+  send({ op: "press", id });
+  heartbeat = setInterval(() => send({ op: "renew", id }), HEARTBEAT_MS);
+  markDown(id, true);
+}
+
+function endHold(sendRelease) {
+  if (!held) return;
+  clearInterval(heartbeat);
+  heartbeat = null;
+  if (sendRelease) send({ op: "release", id: held });
+  markDown(held, false);
+  held = null;
+}
+
+function markDown(id, down) {
+  const el = grid.querySelector(`[data-id="${CSS.escape(id)}"]`);
+  if (el) el.classList.toggle("down", down);
+}
+
+function describe(c) {
+  const parts = [];
+  if (c.protocol) parts.push(c.protocol);
+  if (c.frequency_hz) parts.push((c.frequency_hz / 1e6).toFixed(2) + " MHz");
+  if (c.raw_duration_ms != null) parts.push((c.raw_duration_ms / 1000).toFixed(1) + " s");
+  return parts.join(" · ");
+}
+
+function renderStatus(text, ok) {
+  document.getElementById("conn").textContent = text;
+  document.getElementById("dot").classList.toggle("on", ok);
+}
+
+function render() {
+  document.getElementById("title").textContent = state.name ? `Flipper ${state.name}` : "Flipper remote";
+  let status = state.connected ? "connected" : "flipper not connected";
+  if (state.connected && state.battery != null) status += ` · ${state.battery}%`;
+  renderStatus(status, state.connected);
+
+  const ids = state.commands.map((c) => c.id).join("\n");
+  if (grid.dataset.ids !== ids) {
+    grid.dataset.ids = ids;
+    grid.replaceChildren();
+    if (!state.commands.length) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = state.scanned ? "No .sub files found on the Flipper's SD card." : "Waiting for the Flipper…";
+      grid.append(p);
+    }
+    for (const c of state.commands) grid.append(button(c));
+  }
+  const live = state.active ? state.active.id : null;
+  for (const el of grid.querySelectorAll(".cmd")) {
+    el.classList.toggle("live", el.dataset.id === live);
+    el.disabled = !state.connected;
+  }
+}
+
+function button(c) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "cmd";
+  el.dataset.id = c.id;
+  el.title = c.rel_path;
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = c.name;
+  const meta = document.createElement("span");
+  meta.className = "meta";
+  meta.textContent = describe(c);
+  el.append(name, meta);
+
+  // A press starts a hold. Letting go releases it; the server makes sure even a quick
+  // click sends at least one complete signal.
+  el.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || el.disabled) return;
+    ev.preventDefault();
+    el.setPointerCapture(ev.pointerId);
+    startHold(c.id);
+  });
+  const up = () => { if (held === c.id) endHold(true); };
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("lostpointercapture", up);
+  el.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  el.addEventListener("keydown", (ev) => {
+    if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) { ev.preventDefault(); startHold(c.id); }
+  });
+  el.addEventListener("keyup", (ev) => {
+    if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); up(); }
+  });
+  el.addEventListener("blur", up);
+  return el;
+}
+
+document.getElementById("stop").addEventListener("click", () => { endHold(false); send({ op: "stop" }); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) endHold(true); });
+window.addEventListener("pagehide", () => endHold(true));
+connect();
+</script>
+</body>
+</html>
