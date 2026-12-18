@@ -88,7 +88,12 @@ script:
 
 ## Entities
 
-Each Flipper is one device, named after the Flipper. Besides one button and one hold switch per file, it has battery level, charging, connection status, what is being transmitted right now, a **Stop transmitting** button and a **Rescan files** button.
+Every file gets a button and a hold switch. Which device they belong to depends on where the file is on the SD card:
+
+- **Folders are devices.** Put the files of one remote in a folder, such as `/ext/subghz/Ceiling_fan/`, and they show up as a "Ceiling fan" device, connected via the Flipper. A file belongs to the folder it is directly in, so `Ceiling_fan/Light/On.sub` is on a "Light" device. Two folders with the same name are named after their whole path instead (`Bedroom Fan`, `Kitchen Fan`).
+- **The Flipper is a device too**, named after the Flipper. It holds the files that are directly in `/ext/subghz`, plus battery level, charging, connection status, what is being transmitted right now, a **Stop transmitting** button and a **Rescan files** button.
+
+After moving files around on the SD card, press **Rescan files**. Each entity's id comes from its file's path, so a moved file becomes a new entity and the old one is removed.
 
 [aarch64-shield]: https://img.shields.io/badge/aarch64-yes-green.svg
 [amd64-shield]: https://img.shields.io/badge/amd64-yes-green.svg

@@ -4,7 +4,7 @@
 use std::{sync::Arc, time::Duration};
 
 use f02mqtt::{
-    discovery::{Command, SignalInfo},
+    discovery::{Command, DeviceGroup, SignalInfo},
     flipper::supervisor::FlipperStatus,
     transmitter::{ActiveTx, TxMode, TxRequest, TxState},
     web::{WebState, serve_on},
@@ -38,11 +38,27 @@ fn fan() -> Command {
             protocol: Some("Princeton".into()),
             ..Default::default()
         },
+        device: None,
+    }
+}
+
+fn lamp() -> Command {
+    Command {
+        id: "bedroom_lamp_on".into(),
+        name: "Lamp on".into(),
+        path: "/ext/subghz/Bedroom/Lamp_on.sub".into(),
+        rel_path: "Bedroom/Lamp_on.sub".into(),
+        signal: SignalInfo::default(),
+        device: Some(DeviceGroup {
+            id: "bedroom".into(),
+            name: "Bedroom".into(),
+            rel_dir: "Bedroom".into(),
+        }),
     }
 }
 
 async fn start(allow: Option<Vec<std::net::IpAddr>>) -> Remote {
-    let (commands_tx, commands) = watch::channel(Some(Arc::new(vec![fan()])));
+    let (commands_tx, commands) = watch::channel(Some(Arc::new(vec![fan(), lamp()])));
     let (tx_state_tx, tx_state) = watch::channel(TxState::default());
     let (status_tx, status) = watch::channel(FlipperStatus {
         connected: true,
@@ -102,6 +118,9 @@ async fn snapshot_press_renew_release() {
     let state = next_state(&mut ws).await;
     assert_eq!(state["connected"], true);
     assert_eq!(state["commands"][0]["id"], "fan");
+    assert_eq!(state["commands"][0]["device"], Value::Null);
+    assert_eq!(state["commands"][1]["device"]["id"], "bedroom");
+    assert_eq!(state["commands"][1]["device"]["name"], "Bedroom");
     assert_eq!(state["active"], Value::Null);
 
     send(&mut ws, r#"{"op":"press","id":"fan"}"#).await;

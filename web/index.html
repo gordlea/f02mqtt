@@ -33,7 +33,9 @@
   #stop:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); }
   main { padding: 16px; max-width: 1100px; margin: 0 auto; }
   #hint { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
-  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .cmds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .group + .group { margin-top: 22px; }
+  .group h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 0 0 10px; }
   .cmd {
     position: relative; min-height: 92px; padding: 14px 12px; border-radius: 14px; text-align: left;
     background: var(--card); color: var(--text); border: 1px solid var(--border); cursor: pointer;
@@ -139,7 +141,7 @@ function render() {
   if (state.connected && state.battery != null) status += ` · ${state.battery}%`;
   renderStatus(status, state.connected);
 
-  const ids = state.commands.map((c) => c.id).join("\n");
+  const ids = state.commands.map((c) => `${c.id}@${c.device ? c.device.id : ""}`).join("\n") + `\n${state.name}`;
   if (grid.dataset.ids !== ids) {
     grid.dataset.ids = ids;
     grid.replaceChildren();
@@ -149,13 +151,44 @@ function render() {
       p.textContent = state.scanned ? "No .sub files found on the Flipper's SD card." : "Waiting for the Flipper…";
       grid.append(p);
     }
-    for (const c of state.commands) grid.append(button(c));
+    for (const g of groups(state.commands)) grid.append(section(g));
   }
   const live = state.active ? state.active.id : null;
   for (const el of grid.querySelectorAll(".cmd")) {
     el.classList.toggle("live", el.dataset.id === live);
     el.disabled = !state.connected;
   }
+}
+
+// Each folder on the SD card is a device of its own; files outside folders belong to the Flipper.
+// Those come first, then the folders in scan order.
+function groups(commands) {
+  const flipper = { name: state.name ? `Flipper ${state.name}` : "Flipper", commands: [] };
+  const byId = new Map();
+  for (const c of commands) {
+    if (!c.device) { flipper.commands.push(c); continue; }
+    if (!byId.has(c.device.id)) byId.set(c.device.id, { name: c.device.name, commands: [] });
+    byId.get(c.device.id).commands.push(c);
+  }
+  const all = [flipper, ...byId.values()].filter((g) => g.commands.length);
+  // Headings only help when there is more than one group.
+  if (all.length === 1 && !byId.size) all[0].name = null;
+  return all;
+}
+
+function section(g) {
+  const el = document.createElement("section");
+  el.className = "group";
+  if (g.name) {
+    const h = document.createElement("h2");
+    h.textContent = g.name;
+    el.append(h);
+  }
+  const cmds = document.createElement("div");
+  cmds.className = "cmds";
+  for (const c of g.commands) cmds.append(button(c));
+  el.append(cmds);
+  return el;
 }
 
 function button(c) {

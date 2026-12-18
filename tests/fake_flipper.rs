@@ -49,6 +49,12 @@ async fn handshake_info_and_scan() {
     let ids: Vec<_> = commands.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, vec!["fans_fan_off", "fire_up"]);
     assert_eq!(commands[0].path, "/ext/subghz/fans/Fan_off.sub");
+    let fans = commands[0]
+        .device
+        .as_ref()
+        .expect("files in a folder get a device");
+    assert_eq!((fans.id.as_str(), fans.name.as_str()), ("fans", "fans"));
+    assert_eq!(commands[1].device, None, "root files belong to the Flipper");
     assert_eq!(commands[0].signal.protocol.as_deref(), Some("Princeton"));
     assert_eq!(commands[1].signal.raw_duration_ms, Some(300));
     assert_eq!(commands[1].signal.frequency_hz, Some(433_920_000));

@@ -15,6 +15,12 @@
 //! | `<base>/<uid>/cmd/<id>/hold_for` | in | milliseconds to transmit for |
 //! | `<base>/<uid>/rescan` | in | anything: rescan the SD card |
 //! | `<base>/<uid>/stop` | in | anything: stop transmitting and clear the queue |
+//!
+//! Devices: the Flipper is one device (`f02mqtt_<uid>`) with its battery, status and control
+//! entities, plus the buttons of files directly in the scanned folder. Every folder that holds
+//! files is a device of its own (`f02mqtt_<uid>_dir_<folder slug>`), connected via the Flipper.
+//! A file belongs to the folder it sits in, however deep. Only the `device` block depends on
+//! this: unique ids and topics are the same wherever a file lives.
 
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
@@ -29,7 +35,7 @@ use tokio::{
 
 use crate::{
     constants::{OFF, OFFLINE, ON, ONLINE},
-    discovery::Command,
+    discovery::{Command, DeviceGroup},
     flipper::supervisor::{DeviceInfo, FlipperStatus},
     mqtt_action::{MQTTAction, MQTTInbound},
     transmitter::{TxMode, TxRequest, TxState},
@@ -182,11 +188,22 @@ impl DiscoveryBuilder<'_> {
         device
     }
 
-    fn base(&self, object_id: &str, name: &str) -> Value {
+    /// The device of one folder of files, linked to the Flipper that transmits for it.
+    fn group_device(&self, group: &DeviceGroup) -> Value {
+        json!({
+            "identifiers": [format!("{}_dir_{}", Topics::node_id(self.uid()), group.id)],
+            "name": group.name,
+            "manufacturer": "f02mqtt",
+            "model": "Sub-GHz remote",
+            "via_device": Topics::node_id(self.uid()),
+        })
+    }
+
+    fn base(&self, object_id: &str, name: &str, device: Value) -> Value {
         json!({
             "unique_id": format!("{}_{object_id}", Topics::node_id(self.uid())),
             "name": name,
-            "device": self.device(),
+            "device": device,
             "origin": {
                 "name": "f02mqtt",
                 "sw_version": env!("CARGO_PKG_VERSION"),
@@ -204,12 +221,20 @@ impl DiscoveryBuilder<'_> {
     pub fn command(&self, cmd: &Command) -> Vec<(String, Value)> {
         let uid = self.uid();
         let cmd_topic = self.topics.cmd(uid, &cmd.id);
-        let mut press = self.base(&format!("{}_press", cmd.id), &cmd.name);
+        let device = match &cmd.device {
+            Some(group) => self.group_device(group),
+            None => self.device(),
+        };
+        let mut press = self.base(&format!("{}_press", cmd.id), &cmd.name, device.clone());
         press["command_topic"] = json!(format!("{cmd_topic}/press"));
         press["payload_press"] = json!("PRESS");
         press["icon"] = json!("mdi:remote");
 
-        let mut hold = self.base(&format!("{}_hold", cmd.id), &format!("{} hold", cmd.name));
+        let mut hold = self.base(
+            &format!("{}_hold", cmd.id),
+            &format!("{} hold", cmd.name),
+            device,
+        );
         hold["command_topic"] = json!(format!("{cmd_topic}/hold/set"));
         hold["state_topic"] = json!(format!("{cmd_topic}/hold/state"));
         hold["payload_on"] = json!(ON);
@@ -235,7 +260,7 @@ impl DiscoveryBuilder<'_> {
         let uid = self.uid();
         let topics = self.topics;
 
-        let mut battery = self.base("battery", "Battery");
+        let mut battery = self.base("battery", "Battery", self.device());
         battery["state_topic"] = json!(topics.power(uid));
         battery["value_template"] = json!("{{ value_json.charge_level | default(None) }}");
         battery["json_attributes_topic"] = json!(topics.power(uid));
@@ -244,7 +269,7 @@ impl DiscoveryBuilder<'_> {
         battery["state_class"] = json!("measurement");
         battery["entity_category"] = json!("diagnostic");
 
-        let mut charging = self.base("charging", "Charging");
+        let mut charging = self.base("charging", "Charging", self.device());
         charging["state_topic"] = json!(topics.power(uid));
         charging["value_template"] = json!(
             "{{ 'ON' if (value_json.charge_state | default('') | lower) == 'charging' else 'OFF' }}"
@@ -253,7 +278,7 @@ impl DiscoveryBuilder<'_> {
         charging["entity_category"] = json!("diagnostic");
 
         // Reports the USB link itself, so it must stay available while the Flipper is not.
-        let mut connected = self.base("connected", "Connected");
+        let mut connected = self.base("connected", "Connected", self.device());
         connected["availability"] = json!([{"topic": topics.bridge_status()}]);
         connected
             .as_object_mut()
@@ -265,15 +290,15 @@ impl DiscoveryBuilder<'_> {
         connected["device_class"] = json!("connectivity");
         connected["entity_category"] = json!("diagnostic");
 
-        let mut transmitting = self.base("transmitting", "Transmitting");
+        let mut transmitting = self.base("transmitting", "Transmitting", self.device());
         transmitting["state_topic"] = json!(topics.transmitting(uid));
         transmitting["icon"] = json!("mdi:radio-tower");
 
-        let mut stop = self.base("stop", "Stop transmitting");
+        let mut stop = self.base("stop", "Stop transmitting", self.device());
         stop["command_topic"] = json!(topics.stop(uid));
         stop["icon"] = json!("mdi:stop-circle-outline");
 
-        let mut rescan = self.base("rescan", "Rescan files");
+        let mut rescan = self.base("rescan", "Rescan files", self.device());
         rescan["command_topic"] = json!(topics.rescan(uid));
         rescan["icon"] = json!("mdi:folder-refresh-outline");
         rescan["entity_category"] = json!("config");
@@ -634,7 +659,43 @@ mod tests {
             path: "/ext/subghz/Fan_spd_1.sub".into(),
             rel_path: "Fan_spd_1.sub".into(),
             signal: SignalInfo::default(),
+            device: None,
         }
+    }
+
+    #[test]
+    fn folder_commands_get_their_own_device() {
+        let t = topics();
+        let i = info();
+        let b = DiscoveryBuilder {
+            topics: &t,
+            info: &i,
+        };
+        let mut c = cmd();
+        c.id = "fans_off".into();
+        c.rel_path = "fans/Off.sub".into();
+        c.device = Some(DeviceGroup {
+            id: "fans".into(),
+            name: "Fans".into(),
+            rel_dir: "fans".into(),
+        });
+        let entities = b.command(&c);
+        for (topic, payload) in &entities {
+            assert!(t.is_own_config("abc123", topic), "{topic}");
+            assert_eq!(
+                payload["device"]["identifiers"][0],
+                "f02mqtt_abc123_dir_fans"
+            );
+            assert_eq!(payload["device"]["name"], "Fans");
+            assert_eq!(payload["device"]["via_device"], "f02mqtt_abc123");
+            assert_eq!(payload["availability_mode"], "all");
+            assert_eq!(payload["availability"].as_array().unwrap().len(), 2);
+        }
+        assert_eq!(entities[0].1["unique_id"], "f02mqtt_abc123_fans_off_press");
+        assert_eq!(
+            entities[0].1["command_topic"],
+            "f02mqtt/abc123/cmd/fans_off/press"
+        );
     }
 
     #[test]

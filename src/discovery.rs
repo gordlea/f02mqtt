@@ -1,6 +1,9 @@
 //! Turns the `.sub` files on the Flipper's SD card into commands.
 
-use std::{collections::HashSet, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Duration,
+};
 
 use anyhow::{Context, Result};
 use flipper_rpc::proto::storage::file::FileType;
@@ -25,6 +28,20 @@ pub struct Command {
     /// Path relative to the scanned folder, e.g. `Fan_off.sub` or `fans/off.sub`.
     pub rel_path: String,
     pub signal: SignalInfo,
+    /// The folder the file sits in, which is its own Home Assistant device. `None` for files
+    /// directly in the scanned folder: those belong to the Flipper's device.
+    pub device: Option<DeviceGroup>,
+}
+
+/// A folder of `.sub` files, exposed as one device controlled through the Flipper.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeviceGroup {
+    /// Stable id used in the device identifier, the slug of the folder path.
+    pub id: String,
+    /// Display name: the folder's own name, or its whole path when two folders share a name.
+    pub name: String,
+    /// Folder path relative to the scanned folder, e.g. `fans` or `bedroom/fan`.
+    pub rel_dir: String,
 }
 
 impl Command {
@@ -166,28 +183,82 @@ pub fn display_name(rel_path: &str) -> String {
     }
 }
 
-/// Builds commands from relative paths and their contents, giving each a unique id.
+/// `Ceiling_fan` -> `Ceiling fan`. Unlike [`display_name`] this keeps dots, folders have no
+/// extension.
+pub fn folder_name(name: &str) -> String {
+    let cleaned = name.replace(['_', '-'], " ");
+    let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    if cleaned.is_empty() {
+        name.to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// The folder part of a relative path, empty for files in the scanned folder itself.
+fn rel_dir(rel_path: &str) -> &str {
+    rel_path.rsplit_once('/').map(|(d, _)| d).unwrap_or("")
+}
+
+/// Returns `base`, or `base_2`, `base_3`, ... if it is taken, and marks the result as taken.
+fn unique_id(used: &mut HashSet<String>, base: String) -> String {
+    let mut id = base.clone();
+    let mut n = 2;
+    while !used.insert(id.clone()) {
+        id = format!("{base}_{n}");
+        n += 1;
+    }
+    id
+}
+
+/// One device per folder that directly holds files, keyed by the folder path.
+fn build_groups<'a>(dirs: impl Iterator<Item = &'a str>) -> HashMap<String, DeviceGroup> {
+    let mut dirs: Vec<&str> = dirs
+        .filter(|d| !d.is_empty())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    dirs.sort_by_key(|d| (d.to_lowercase(), d.to_string()));
+    let leaf = |d: &str| folder_name(d.rsplit('/').next().unwrap_or(d)).to_lowercase();
+    let mut leaf_count: HashMap<String, usize> = HashMap::new();
+    for d in &dirs {
+        *leaf_count.entry(leaf(d)).or_default() += 1;
+    }
+    let mut used = HashSet::new();
+    dirs.into_iter()
+        .map(|d| {
+            let name = if leaf_count[&leaf(d)] > 1 {
+                folder_name(&d.replace('/', " "))
+            } else {
+                folder_name(d.rsplit('/').next().unwrap_or(d))
+            };
+            let id = unique_id(&mut used, slugify(d));
+            let group = DeviceGroup {
+                id,
+                name,
+                rel_dir: d.to_string(),
+            };
+            (d.to_string(), group)
+        })
+        .collect()
+}
+
+/// Builds commands from relative paths and their contents, giving each a unique id and
+/// grouping them into a device per folder.
 pub fn build_commands(root: &str, files: Vec<(String, SignalInfo)>) -> Vec<Command> {
     let mut files = files;
     files.sort_by_key(|f| f.0.to_lowercase());
+    let groups = build_groups(files.iter().map(|f| rel_dir(&f.0)));
     let mut used = HashSet::new();
     files
         .into_iter()
-        .map(|(rel_path, signal)| {
-            let base = slugify(&rel_path);
-            let mut id = base.clone();
-            let mut n = 2;
-            while !used.insert(id.clone()) {
-                id = format!("{base}_{n}");
-                n += 1;
-            }
-            Command {
-                id,
-                name: display_name(&rel_path),
-                path: format!("{root}/{rel_path}"),
-                rel_path,
-                signal,
-            }
+        .map(|(rel_path, signal)| Command {
+            id: unique_id(&mut used, slugify(&rel_path)),
+            name: display_name(&rel_path),
+            path: format!("{root}/{rel_path}"),
+            device: groups.get(rel_dir(&rel_path)).cloned(),
+            rel_path,
+            signal,
         })
         .collect()
 }
@@ -315,6 +386,82 @@ mod tests {
         let ids: Vec<_> = cmds.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(ids, vec!["a", "b_x", "b_x_2"]);
         assert_eq!(cmds[0].path, "/ext/subghz/a.sub");
+    }
+
+    fn groups(paths: &[&str]) -> Vec<(String, Option<(String, String)>)> {
+        build_commands(
+            "/ext/subghz",
+            paths
+                .iter()
+                .map(|p| (p.to_string(), SignalInfo::default()))
+                .collect(),
+        )
+        .into_iter()
+        .map(|c| (c.rel_path, c.device.map(|d| (d.id, d.name))))
+        .collect()
+    }
+
+    fn g(id: &str, name: &str) -> Option<(String, String)> {
+        Some((id.into(), name.into()))
+    }
+
+    #[test]
+    fn folders_become_devices() {
+        assert_eq!(
+            groups(&[
+                "Fire.sub",
+                "Ceiling_fan/Off.sub",
+                "Ceiling_fan/Light/On.sub"
+            ]),
+            vec![
+                (
+                    "Ceiling_fan/Light/On.sub".into(),
+                    g("ceiling_fan_light", "Light")
+                ),
+                (
+                    "Ceiling_fan/Off.sub".into(),
+                    g("ceiling_fan", "Ceiling fan")
+                ),
+                ("Fire.sub".into(), None),
+            ]
+        );
+    }
+
+    #[test]
+    fn same_folder_name_uses_whole_path() {
+        assert_eq!(
+            groups(&[
+                "Kitchen/Fan/on.sub",
+                "Bedroom/fan/on.sub",
+                "Bedroom/Lamp/on.sub"
+            ]),
+            vec![
+                ("Bedroom/fan/on.sub".into(), g("bedroom_fan", "Bedroom fan")),
+                ("Bedroom/Lamp/on.sub".into(), g("bedroom_lamp", "Lamp")),
+                ("Kitchen/Fan/on.sub".into(), g("kitchen_fan", "Kitchen Fan")),
+            ]
+        );
+    }
+
+    #[test]
+    fn device_ids_are_unique_and_stable() {
+        let a = groups(&["a b/x.sub", "a_b/y.sub", "a_b/z.sub"]);
+        let b = groups(&["a_b/z.sub", "a_b/y.sub", "a b/x.sub"]);
+        assert_eq!(a, b);
+        assert_eq!(
+            a,
+            vec![
+                ("a b/x.sub".into(), g("a_b", "a b")),
+                ("a_b/y.sub".into(), g("a_b_2", "a b")),
+                ("a_b/z.sub".into(), g("a_b_2", "a b")),
+            ]
+        );
+    }
+
+    #[test]
+    fn folder_names_keep_dots() {
+        assert_eq!(folder_name("Garage_door_v1.2"), "Garage door v1.2");
+        assert_eq!(folder_name("__"), "__");
     }
 
     #[test]

@@ -105,7 +105,8 @@ One option touches all of these:
   - Device topics live under `<base>/<uid>/…`.
   - Command topics live under `<base>/<uid>/cmd/<id>/…`.
   - `<uid>` is the Flipper's lowercased hardware UID.
-- Unique IDs (`f02mqtt_<uid>_<object_id>`), command ids (slugs of the file path) and topic names are effectively public API. Changing them orphans entities and breaks users' automations, so treat that as a breaking change (`feat!:`).
+- Each SD card folder holding files is its own HA device (`f02mqtt_<uid>_dir_<folder slug>`, `via_device` the Flipper). Root files and the Flipper's own entities stay on the Flipper device (`f02mqtt_<uid>`). See `build_commands` in `src/discovery.rs`.
+- Unique IDs (`f02mqtt_<uid>_<object_id>`), device identifiers, command ids (slugs of the file path) and topic names are effectively public API. Changing them orphans entities and breaks users' automations, so treat that as a breaking change (`feat!:`).
 - Every entity uses `availability_mode: all` with the bridge LWT (`<base>/status`) plus the per-Flipper availability. The exception is the "connected" sensor, which follows only the bridge.
 - Discovery is republished when Home Assistant's `homeassistant/status` goes `online`.
 - **Stale entities:**

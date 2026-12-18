@@ -18,6 +18,10 @@ To transmit, it opens the Sub-GHz app in RPC mode, loads the file and presses th
 
 `<base>` is `f02mqtt` by default and `<uid>` is the Flipper's hardware uid (in the log at startup). `<id>` is the file's path relative to the scanned folder, slugified: `Fan_spd_1.sub` → `fan_spd_1`, `fans/Off.sub` → `fans_off`.
 
+## Devices in Home Assistant
+
+The Flipper is one device, with its battery, charging, connection and transmitting entities, the **Stop transmitting** and **Rescan files** buttons, and the files that sit directly in the scanned folder. Every folder that holds `.sub` files becomes a device of its own, connected via the Flipper, so one Flipper can stand in for the remotes of several things: `Ceiling_fan/Off.sub` and `Ceiling_fan/Light.sub` are two buttons on a "Ceiling fan" device. A file belongs to the folder it is directly in (`Ceiling_fan/Light/On.sub` is on a "Light" device). When two folders have the same name, both devices are named after their whole path (`Bedroom Fan`, `Kitchen Fan`). Ids come from the file path, so a moved file becomes a new entity and the old one is removed.
+
 | Topic | | Payload |
 |---|---|---|
 | `<base>/status` | published, retained | `online` / `offline` (the bridge, also its last will) |

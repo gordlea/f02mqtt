@@ -687,6 +687,7 @@ mod tests {
                 raw_duration_ms: raw_ms,
                 ..Default::default()
             },
+            device: None,
         }
     }
 

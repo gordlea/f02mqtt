@@ -137,6 +137,7 @@ fn snapshot(st: &mut WebState) -> String {
                 "id": c.id,
                 "name": c.name,
                 "rel_path": c.rel_path,
+                "device": c.device.as_ref().map(|d| json!({"id": d.id, "name": d.name})),
                 "protocol": c.signal.protocol,
                 "frequency_hz": c.signal.frequency_hz,
                 "raw_duration_ms": c.signal.raw_duration_ms,
