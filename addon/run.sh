@@ -27,7 +27,12 @@ export F02MQTT_EXCLUDE="$(bashio::config 'exclude' | sed '/^null$/d;/^$/d' | pas
 
 # --- web remote (sidebar panel) --------------------------------------------------------------
 
-export F02MQTT_WEB_PORT="$(bashio::addon.ingress_port)"
+# bashio renamed addon.* to app.*; the old names still work but log a deprecation warning.
+if declare -F bashio::app.ingress_port >/dev/null; then
+    export F02MQTT_WEB_PORT="$(bashio::app.ingress_port)"
+else
+    export F02MQTT_WEB_PORT="$(bashio::addon.ingress_port)"
+fi
 # only Home Assistant's ingress proxy may talk to it; it does the authentication
 export F02MQTT_WEB_ALLOW="172.30.32.2"
 
