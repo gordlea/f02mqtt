@@ -1,5 +1,6 @@
 <p align="center"><img src="logo.png" alt="f02mqtt"></p>
 
+
 # f02mqtt
 
 Bridges a USB-connected [Flipper Zero](https://flipperzero.one/) to MQTT, so Home Assistant (through MQTT discovery) can send the Flipper's saved Sub-GHz recordings. That includes **hold-to-transmit**: the Flipper keeps transmitting for as long as a button is held, like the original remote.
