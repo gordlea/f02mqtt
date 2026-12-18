@@ -1,5 +1,5 @@
 name: Flipper Zero 2 MQTT
-version: 0.1.0 # x-release-please-version
+version: 1.0.0 # x-release-please-version
 stage: experimental
 slug: f02mqtt
 url: https://github.com/gordlea/f02mqtt
