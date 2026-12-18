@@ -5,7 +5,7 @@ name: Release images
 #
 #   release (published)   stable: tags X.Y.Z / X.Y / X / latest, updates f02mqtt/ in the
 #                         add-on repository. This is what release-please's release PR triggers.
-#   push to main          edge:   tags <stable>-edge.<date>.<sha> / edge, updates f02mqtt-edge/
+#   push to main          edge:   tags <stable>-edge.<utc timestamp> / edge, updates f02mqtt-edge/
 #                         in the add-on repository. release-please's own release commit is skipped,
 #                         the release event covers it.
 #   workflow_dispatch     edge, but the add-on repository is only touched when `sync_addon` is set,
@@ -65,8 +65,13 @@ jobs:
             sync=true
           else
             channel=edge
-            stable=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-            version="${stable}-edge.$(date -u +%Y%m%d).$(git rev-parse --short=7 HEAD)"
+            # Home Assistant only offers an update when AwesomeVersion orders the new version
+            # above the installed one. It compares `<x.y.z>-edge.<number>` numerically, but
+            # anything after that number (such as a commit sha) makes newer builds compare as
+            # older, so the version is only a UTC timestamp. The commit is in the edge changelog.
+            # The base comes from release-please's manifest, the source of truth for versions.
+            stable=$(jq -r '."."' .release-please-manifest.json)
+            version="${stable}-edge.$(date -u +%Y%m%d%H%M%S)"
             if [ "$EVENT" = push ]; then
               sync=true
             else
