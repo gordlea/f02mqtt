@@ -33,6 +33,14 @@ export F02MQTT_WEB_ALLOW="172.30.32.2"
 
 # --- mqtt ------------------------------------------------------------------------------------
 
+# The Supervisor only offers an mqtt service when a broker add-on that registers one (Mosquitto)
+# is installed. Brokers such as EMQX don't, and asking for a missing service is a fatal error in
+# bashio, so only ask when it is there.
+HAS_MQTT_SERVICE=false
+if bashio::services.available "mqtt"; then
+    HAS_MQTT_SERVICE=true
+fi
+
 if bashio::config.true 'mqtt_force_anonymous_credentials'; then
     bashio::log.info "forcing anonymous mqtt credentials"
 else
@@ -41,7 +49,7 @@ else
     if bashio::config.has_value 'override_mqtt_username'; then
         export F02MQTT_MQTT_USERNAME="$(bashio::config 'override_mqtt_username')"
         bashio::log.info "found user supplied override_mqtt_username: ${F02MQTT_MQTT_USERNAME}"
-    else
+    elif bashio::var.true "${HAS_MQTT_SERVICE}"; then
         export F02MQTT_MQTT_USERNAME=$(bashio::services mqtt "username")
         bashio::log.info "using mqtt service username from home-assistant: ${F02MQTT_MQTT_USERNAME}"
     fi
@@ -49,7 +57,7 @@ else
     if bashio::config.has_value 'override_mqtt_password'; then
         export F02MQTT_MQTT_PASSWORD="$(bashio::config 'override_mqtt_password')"
         bashio::log.info "found user supplied override_mqtt_password"
-    else
+    elif bashio::var.true "${HAS_MQTT_SERVICE}"; then
         export F02MQTT_MQTT_PASSWORD=$(bashio::services mqtt "password")
         bashio::log.info "using mqtt service password from home-assistant"
     fi
@@ -58,6 +66,8 @@ fi
 if bashio::config.has_value 'override_mqtt_url'; then
     export F02MQTT_MQTT_URL="$(bashio::config 'override_mqtt_url')"
     bashio::log.info "found user supplied override_mqtt_url: ${F02MQTT_MQTT_URL}"
+elif bashio::var.false "${HAS_MQTT_SERVICE}"; then
+    bashio::exit.nok "Home Assistant has no MQTT service (it comes with the Mosquitto add-on). Set override_mqtt_url to your broker, e.g. mqtt://a0d7b954-emqx:1883 for the EMQX add-on."
 else
     MQTT_HOST=$(bashio::services mqtt "host")
     if ! bashio::var.has_value "${MQTT_HOST}"; then
