@@ -9,19 +9,46 @@ It runs as a [Home Assistant add-on](addon/README.md) (with a sidebar remote for
 
 > Only transmit to devices you own, on frequencies you are allowed to use where you live.
 
+## TL;DR
+
+Put the `.sub` files of each remote in their own folder on the Flipper's SD card. Each folder becomes a Home Assistant device, connected via the Flipper:
+
+```
+/ext/subghz/
+├── Fireplace/              → device "Fireplace"
+│   ├── Flame Up.sub        → button "Flame Up" + switch "Flame Up hold"
+│   └── Flame Down.sub      → button "Flame Down" + switch "Flame Down hold"
+├── Stairs Fan/             → device "Stairs Fan"
+│   ├── Light.sub
+│   ├── Speed 1.sub
+│   └── Stop.sub
+└── Garage door.sub         → button on the Flipper's own device
+```
+
+Then point f02mqtt at your broker. The Home Assistant add-on has the same settings as options, see [its README](addon/README.md).
+
+| Variable | When to set it |
+|---|---|
+| `F02MQTT_MQTT_URL` | Always, unless the broker is `mqtt://localhost:1883`. |
+| `F02MQTT_MQTT_USERNAME`, `F02MQTT_MQTT_PASSWORD` | The broker needs a login. |
+| `F02MQTT_INCLUDE`, `F02MQTT_EXCLUDE` | To expose only some files. Comma separated globs that match the path including the folder, e.g. `Fireplace/**`. |
+| `F02MQTT_SERIAL_PORT` | Only if more than one Flipper is plugged in. |
+
+All options are listed under [Configuration](#configuration).
+
 ## How it works
 
 f02mqtt talks to the Flipper over USB using the same protobuf RPC protocol as qFlipper and the mobile app. It lists the `.sub` files on the SD card, reads each header (and, for RAW recordings, the playback length), and publishes a Home Assistant button and "hold" switch for each one.
 
 To transmit, it opens the Sub-GHz app in RPC mode, loads the file and presses the app's button. The firmware does not keep transmitting for as long as that button is held: a RAW recording plays once, and a protocol file (Princeton, CAME...) sends 200 repeats. While a hold is on, f02mqtt therefore restarts the transmission (release, load, press) when it would run out: RAW files right after their playback ends, protocol files every `F02MQTT_RETRIGGER_MS`. Every hold has a hard time limit, and holds from the web remote need a heartbeat, so a lost connection can never leave the radio on.
 
-## MQTT topics
-
-`<base>` is `f02mqtt` by default and `<uid>` is the Flipper's hardware uid (in the log at startup). `<id>` is the file's path relative to the scanned folder, slugified: `Fan_spd_1.sub` → `fan_spd_1`, `fans/Off.sub` → `fans_off`.
-
 ## Devices in Home Assistant
 
 The Flipper is one device, with its battery, charging, connection and transmitting entities, the **Stop transmitting** and **Rescan files** buttons, and the files that sit directly in the scanned folder. Every folder that holds `.sub` files becomes a device of its own, connected via the Flipper, so one Flipper can stand in for the remotes of several things: `Ceiling_fan/Off.sub` and `Ceiling_fan/Light.sub` are two buttons on a "Ceiling fan" device. A file belongs to the folder it is directly in (`Ceiling_fan/Light/On.sub` is on a "Light" device). When two folders have the same name, both devices are named after their whole path (`Bedroom Fan`, `Kitchen Fan`). Ids come from the file path, so a moved file becomes a new entity and the old one is removed.
+
+## MQTT topics
+
+`<base>` is `f02mqtt` by default and `<uid>` is the Flipper's hardware uid (in the log at startup). `<id>` is the file's path relative to the scanned folder, slugified: `Fan_spd_1.sub` → `fan_spd_1`, `fans/Off.sub` → `fans_off`.
 
 | Topic | | Payload |
 |---|---|---|
