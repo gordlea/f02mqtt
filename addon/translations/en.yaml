@@ -31,7 +31,8 @@ configuration:
     name: Close Sub-GHz app after (s)
     description: >-
       Close the Sub-GHz app on the Flipper after this long without transmitting, freeing the
-      Flipper for other use (default 60, 0 keeps it open for the fastest response).
+      Flipper for other use (default 5, 0 keeps it open for the fastest response). Unplugging
+      the Flipper while the app is open crashes it, so keep this short.
   rescan_interval_minutes:
     name: Rescan interval (min)
     description: Rescan the SD card this often (default 0, only at start and with the Rescan button).

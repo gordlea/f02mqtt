@@ -27,6 +27,9 @@ use f02mqtt::{
 
 /// How long a hold from the web remote lasts without a heartbeat.
 const WEB_LEASE: Duration = Duration::from_secs(1);
+/// How long shutdown waits for the radio to be released and the Sub-GHz app closed. Each step
+/// can take up to the RPC timeout; this keeps the whole shutdown inside Docker's 10 s stop timeout.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(6);
 
 // One thread is plenty for a few messages a second, and a work-stealing runtime would start a
 // worker per core. Nothing may block it: use `spawn_blocking` for anything slow.
@@ -130,8 +133,7 @@ async fn main() {
         tx_req_rx,
         tx_state_tx,
     );
-    tokio::spawn(transmitter.run());
-    let mut on_air = tx_state_rx.clone();
+    let transmitter_task = tokio::spawn(transmitter.run());
 
     // MQTT side.
     tokio::spawn(
@@ -220,8 +222,16 @@ async fn main() {
                 _ = tokio::signal::ctrl_c() => {},
             }
             info!("shutting down");
-            let _ = tx.send(TxRequest::StopAll).await;
+            // Release the radio and close the Sub-GHz app before the serial port closes: the
+            // Flipper crashes if the session ends with the app still open.
+            let _ = tx.send(TxRequest::Shutdown).await;
             drop(tx);
+            if tokio::time::timeout(SHUTDOWN_GRACE, transmitter_task)
+                .await
+                .is_err()
+            {
+                warn!("the flipper did not confirm closing the sub-ghz app before shutdown");
+            }
             let _ = client
                 .publish(status_topic, QoS::AtLeastOnce, true, OFFLINE)
                 .await;
@@ -268,9 +278,6 @@ async fn main() {
             },
             _ = &mut shutdown, if !shutting_down => {
                 shutting_down = true;
-                // Give the transmitter a moment to release the radio; closing the serial port on
-                // exit stops a transmission anyway.
-                let _ = tokio::time::timeout(Duration::from_secs(2), on_air.wait_for(|s| s.active.is_none())).await;
                 // keep polling so the offline status and disconnect are flushed
                 tokio::spawn(async { sleep(Duration::from_secs(2)).await; process::exit(0) });
             }

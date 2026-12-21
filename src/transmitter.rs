@@ -17,6 +17,13 @@
 //! running. Taps and timed holds queue behind each other. Every transmission has a hard upper
 //! limit (`max_hold`). A hold from the web remote also needs heartbeats (a lease), so a closed
 //! browser tab cannot leave the radio on.
+//!
+//! Never let the serial session end while the Sub-GHz app is open in RPC mode. On firmware 1.5.1
+//! the Flipper crashes ("furi_check failed") and reboots when the port closes with the app still
+//! open, whether the bridge exits or the cable is pulled. With the app closed first it does not.
+//! So [`TxRequest::Shutdown`] exits the app before the bridge closes the port, and the app is
+//! closed again soon after each transmission (`idle_close`), which keeps the window in which an
+//! unplugged cable can crash it short.
 
 use std::{collections::VecDeque, future::Future, time::Duration};
 
@@ -123,6 +130,9 @@ pub enum TxRequest {
     HoldFor { cmd: Command, duration: Duration },
     /// Stop everything and forget the queue.
     StopAll,
+    /// Stop everything, close the Sub-GHz app and end the actor. Sent before the program exits,
+    /// so the serial port never closes with the app open (see the module doc).
+    Shutdown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -209,8 +219,8 @@ impl<S: SubGhz> Transmitter<S> {
             let wake = self.next_wake();
             tokio::select! {
                 req = self.rx.recv() => match req {
+                    Some(TxRequest::Shutdown) | None => break,
                     Some(req) => self.handle(req).await,
-                    None => break,
                 },
                 _ = sleep_until(wake.unwrap_or_else(far_future)), if wake.is_some() => self.on_timer().await,
             }
@@ -305,6 +315,8 @@ impl<S: SubGhz> Transmitter<S> {
                 self.queue.clear();
                 self.finish_active("stopped").await;
             }
+            // Handled by `run`, which ends the actor.
+            TxRequest::Shutdown => {}
         }
     }
 
@@ -1166,6 +1178,59 @@ mod tests {
                 .ops()
                 .ends_with(&s(&["start", "load /ext/subghz/fan.sub", "press"]))
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_request_closes_the_app_while_senders_remain() {
+        // The bridge and the web remote keep their senders until the process exits, so shutdown
+        // must not depend on the channel closing.
+        let h = spawn(cfg());
+        h.send(TxRequest::Hold {
+            cmd: cmd("fan", None),
+            lease: false,
+        })
+        .await;
+        // queues behind the hold
+        h.send(TxRequest::Tap {
+            cmd: cmd("light", None),
+        })
+        .await;
+        h.send(TxRequest::Shutdown).await;
+        // the actor is gone, so nothing later can start a transmission
+        assert!(
+            h.tx.send(TxRequest::Tap {
+                cmd: cmd("fan", None),
+            })
+            .await
+            .is_err()
+        );
+        sleep(Duration::from_secs(1)).await;
+        assert_eq!(
+            h.mock.ops(),
+            s(&[
+                "start",
+                "load /ext/subghz/fan.sub",
+                "press",
+                "release",
+                "exit"
+            ])
+        );
+        assert_eq!(h.active(), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_closes_an_idle_app() {
+        let h = spawn(TxConfig {
+            idle_close: Some(Duration::from_secs(30)),
+            ..cfg()
+        });
+        h.send(TxRequest::Tap {
+            cmd: cmd("fan", None),
+        })
+        .await;
+        sleep(Duration::from_secs(3)).await;
+        h.send(TxRequest::Shutdown).await;
+        assert_eq!(h.mock.calls().last().unwrap(), "3001 exit");
     }
 
     #[tokio::test(start_paused = true)]
