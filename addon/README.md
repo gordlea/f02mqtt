@@ -49,6 +49,8 @@ Folder and file names become device and entity names (`_` and `-` turn into spac
 - A Flipper Zero connected by USB. Close qFlipper and the Flipper mobile app's USB connection: only one program can use the Flipper at a time.
 - The `.sub` files in `/ext/subghz` on the Flipper's SD card (where the Flipper saves them).
 
+**Unplugging:** the Flipper's firmware (seen on 1.5.1) crashes with "furi_check failed" and reboots if the USB connection ends while its Sub-GHz app is open. The add-on closes the app before it stops or restarts, and a few seconds after each transmission. Wait until the Flipper's screen has left the Sub-GHz app before you unplug it.
+
 ## Install
 
 In Home Assistant, go to **Settings → Add-ons → Add-on store**, open the ⋮ menu, choose **Repositories** and add `https://github.com/gordlea/home-assistant-addons`. Then install **Flipper Zero 2 MQTT**.
@@ -66,7 +68,7 @@ The defaults work for most setups: the add-on finds the Flipper by itself and us
 | Tap duration | 500 ms | How long a button press transmits a *protocol* file (Princeton, CAME, ...). RAW recordings always play through once. |
 | Maximum hold | 30 s | Safety limit: every transmission stops after this long, even if a switch is left on. |
 | Restart interval | 2000 ms | While held, protocol files restart this often (see below). |
-| Close Sub-GHz app after | 60 s | The Flipper's screen shows the Sub-GHz app while in use. It is closed after this long idle. `0` keeps it open, so the next press does not wait for the app to start. |
+| Close Sub-GHz app after | 5 s | The Flipper's screen shows the Sub-GHz app while in use. It is closed after this long idle. `0` keeps it open, so the next press does not wait about half a second for the app to start, but see the note below about unplugging. |
 | Rescan interval | 0 | Rescan the SD card every N minutes. The **Rescan files** button does it on demand. |
 | Log memory use every | 0 | Log the add-on's memory use every N minutes (off at 0), to help spot leaks. |
 

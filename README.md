@@ -78,7 +78,7 @@ Environment variables (the add-on sets these from its options):
 | `F02MQTT_TAP_DURATION_MS` | `500` | How long a press transmits a protocol file. |
 | `F02MQTT_MAX_HOLD_SECONDS` | `30` | Hard limit for any transmission. |
 | `F02MQTT_RETRIGGER_MS` | `2000` | Restart interval for held protocol files. |
-| `F02MQTT_APP_IDLE_CLOSE_SECONDS` | `60` | Close the Sub-GHz app after this long idle; `0` keeps it open. |
+| `F02MQTT_APP_IDLE_CLOSE_SECONDS` | `5` | Close the Sub-GHz app after this long idle; `0` keeps it open. The Flipper (firmware 1.5.1) crashes if it is unplugged while the app is open, so keep this short. |
 | `F02MQTT_RESCAN_INTERVAL_MINUTES` | `0` | Periodic rescan; `0` only scans at connect and on request. |
 | `F02MQTT_MEMORY_LOG_MINUTES` | `0` | Log the bridge's own memory use (resident, peak, change since start) this often; `0` disables. |
 | `F02MQTT_SUBGHZ_APP_NAME` | `Sub-GHz` | The app's loader name, for custom firmware that renames it. |

@@ -70,8 +70,9 @@ These come from the firmware source (`applications/main/subghz/scenes/subghz_sce
   - Holding is therefore emulated by restarting (release, load, press) when playback runs out.
 - **Never use `AppButtonPressReleaseRequest`.** Its stale-state bug can leave the radio on. Send press and release as separate messages.
 - The app's loader name is `Sub-GHz` (configurable for custom firmware). Closing the RPC session stops TX.
+- **Never end the RPC session with the Sub-GHz app open.** Confirmed on firmware 1.5.1: if the serial port closes while the app is open in RPC mode (bridge exit, `kill -9`, cable pulled), the Flipper crashes with "furi_check failed" and reboots. If `AppExit` went first, it doesn't. So shutdown sends `TxRequest::Shutdown` and waits for the app to close, and the app idle-closes 5 s after a send by default.
 
-None of this has been confirmed on real hardware yet. If a device behaves differently, run `examples/spike.rs`. Then fix `transmitter.rs` and its module doc, and the fake in `src/flipper/fake.rs`, so they all agree.
+Apart from that crash, none of this has been confirmed on real hardware yet. If a device behaves differently, run `examples/spike.rs`. Then fix `transmitter.rs` and its module doc, and the fake in `src/flipper/fake.rs`, so they all agree.
 
 ## Safety invariants
 
@@ -81,7 +82,7 @@ A bug here leaves a transmitter keyed up. Do not regress any of these:
 - **Web remote holds are leases.** They stop within about a second without heartbeats, and a closed socket releases its hold.
 - **A release before one full tap has played still sends the whole tap.** Never send half a recording.
 - **Holds pre-empt everything else.** Taps and `hold_for` queue, and the queue is bounded.
-- **Shutdown releases the radio** before publishing `offline` and exiting.
+- **Shutdown releases the radio and closes the Sub-GHz app** (`TxRequest::Shutdown`) before publishing `offline` and exiting. It must not rely on the request channel closing: the bridge and the web remote hold senders until the process exits.
 - **The web remote only accepts localhost** unless `F02MQTT_WEB_ALLOW` lists IPs or is `*`. The add-on sets it to the ingress proxy (`172.30.32.2`). Keep defaults closed.
 
 Any new path that can start a transmission needs the same limits plus a paused-time test (`#[tokio::test(start_paused = true)]`) in `transmitter.rs`.

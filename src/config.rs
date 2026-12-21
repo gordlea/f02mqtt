@@ -40,8 +40,10 @@ impl ConfigDefaults {
     pub fn retrigger_ms_default() -> u64 {
         2000
     }
+    /// Short on purpose: firmware 1.5.1 crashes if the USB cable is pulled while the app is open
+    /// (see the `transmitter` module doc), so it should not stay open long after a send.
     pub fn app_idle_close_seconds_default() -> u64 {
-        60
+        5
     }
     pub fn rescan_interval_minutes_default() -> u64 {
         0
