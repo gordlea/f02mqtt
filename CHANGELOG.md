@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/gordlea/f02mqtt/compare/v1.0.0...v1.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* close the Sub-GHz app before shutdown so the Flipper doesn't crash ([#9](https://github.com/gordlea/f02mqtt/issues/9)) ([d2dc77b](https://github.com/gordlea/f02mqtt/commit/d2dc77b433fb1615d13b265b5afa94085c4053fd))
+
 ## [1.0.0](https://github.com/gordlea/f02mqtt/compare/v0.1.0...v1.0.0) (2026-12-18)
 
 
